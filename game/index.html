@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STARFALL FRONTIER — Explore the Veyra Reach</title>
+<link rel="stylesheet" href="./style.css">
+<script src="./vendor/three.min.js"></script>
+</head>
+<body>
+<div id="game-root">
+  <canvas id="scene"></canvas>
+
+  <!-- ======= TOP HUD ======= -->
+  <div id="hud-top">
+    <div id="ship-panel" class="panel">
+      <div class="ship-name">SS WAYFARER <span id="ship-class">· SURVEY CLASS</span></div>
+      <div class="bar-row"><span class="bar-label">FUEL</span><div class="bar"><div id="bar-fuel" class="bar-fill fuel"></div></div><span id="num-fuel" class="bar-num">100</span></div>
+      <div class="bar-row"><span class="bar-label">HULL</span><div class="bar"><div id="bar-hull" class="bar-fill hull"></div></div><span id="num-hull" class="bar-num">100</span></div>
+      <div class="bar-row"><span class="bar-label">SHIELD</span><div class="bar"><div id="bar-shield" class="bar-fill shield"></div></div><span id="num-shield" class="bar-num">50</span></div>
+      <div id="speed-line">SPEED <b id="num-speed">0</b> u/s · <span id="num-dist">—</span></div>
+    </div>
+
+    <div id="mission-panel" class="panel">
+      <div class="panel-title">◈ CURRENT MISSION <span id="mission-count">1 / 7</span></div>
+      <div id="mission-name">FIRST LIGHT</div>
+      <div id="mission-desc">Scan the ocean world Thale.</div>
+      <div id="mission-progress">0 / 1 scanned</div>
+    </div>
+
+    <div id="resource-panel" class="panel">
+      <div class="panel-title">⬢ CARGO &amp; CREDITS</div>
+      <div class="res-row"><span class="res-dot he3"></span>HELIUM-3 <b id="res-he3">0</b></div>
+      <div class="res-row"><span class="res-dot ti"></span>TITANIUM <b id="res-ti">0</b></div>
+      <div class="res-row"><span class="res-dot art"></span>ARTEFACTS <b id="res-art">0</b></div>
+      <div class="res-row"><span class="res-dot cr"></span>CREDITS <b id="res-cr">250</b></div>
+      <div id="clock-line">SOL <b id="num-sol">1</b> · <span id="num-clock">06:00</span> · <span id="storm-line">CALM</span></div>
+    </div>
+  </div>
+
+  <!-- ======= RIGHT: DISCOVERY LOG ======= -->
+  <div id="log-panel" class="panel">
+    <div class="panel-title">✦ DISCOVERY LOG <span id="log-count">0 found</span></div>
+    <div id="log-list"></div>
+  </div>
+
+  <!-- ======= LEFT BOTTOM: MINIMAP ======= -->
+  <div id="minimap-panel" class="panel">
+    <div class="panel-title">⌖ SYSTEM MAP <span class="dim">[M] full map</span></div>
+    <canvas id="minimap" width="220" height="220"></canvas>
+    <div id="minimap-legend">◉ Veyra &nbsp;● planets &nbsp;▲ ship &nbsp;◆ target</div>
+  </div>
+
+  <!-- ======= BOTTOM CENTRE: CONTEXT + TOASTS ======= -->
+  <div id="bottom-centre">
+    <div id="context-prompt"></div>
+    <div id="scan-ring"><div id="scan-ring-fill"></div><span id="scan-ring-label">SCANNING…</span></div>
+    <div id="toast-list"></div>
+    <div id="controls-hint">W thrust · S brake · A/D turn · Click fire · <b>E</b> scan / mine / dock · <b>M</b> star map · <b>Esc</b> pause · <b>H</b> help</div>
+  </div>
+
+  <!-- ======= STAR MAP OVERLAY ======= -->
+  <div id="starmap-overlay" class="hidden">
+    <div id="starmap-head">
+      <div><span class="starmap-title">VEYRA REACH — STAR MAP</span><span class="dim"> · the further you fly, the richer the find</span></div>
+      <button id="starmap-close" class="btn">CLOSE [M]</button>
+    </div>
+    <canvas id="starmap" width="1100" height="620"></canvas>
+    <div id="starmap-foot"></div>
+  </div>
+
+  <!-- ======= DOCK / STATION OVERLAY ======= -->
+  <div id="dock-overlay" class="hidden">
+    <div class="overlay-card">
+      <div class="overlay-title" id="dock-title">HALCYON GATE STATION</div>
+      <div class="overlay-sub" id="dock-sub">Docked · services available</div>
+      <div class="dock-grid">
+        <div class="dock-col">
+          <div class="panel-title">⛽ REFUEL &amp; REPAIR</div>
+          <div class="dock-row"><span>Refuel to full</span><b id="fuel-cost">—</b><button id="btn-refuel" class="btn">REFUEL</button></div>
+          <div class="dock-row"><span>Repair hull to full</span><b id="repair-cost">—</b><button id="btn-repair" class="btn">REPAIR</button></div>
+          <div class="dock-row"><span>Refine 10 He-3 → +40 fuel</span><b>10 He-3</b><button id="btn-refine" class="btn">REFINE</button></div>
+          <div class="dock-note" id="dock-note">Fuel and repairs cost credits. Helium-3 can be refined into fuel aboard the ship.</div>
+        </div>
+        <div class="dock-col">
+          <div class="panel-title">⬆ SHIP UPGRADES</div>
+          <div id="upgrade-list"></div>
+        </div>
+      </div>
+      <button id="dock-close" class="btn big">UNDOCK [E]</button>
+    </div>
+  </div>
+
+  <!-- ======= TITLE / PAUSE / HELP / END OVERLAYS ======= -->
+  <div id="title-overlay" class="screen-overlay">
+    <div class="screen-card">
+      <div class="game-logo">STARFALL<br>FRONTIER</div>
+      <div class="game-tag">Explore the Veyra Reach · Scan · Mine · Survive · Discover</div>
+      <div class="title-story">Year 2387. The survey ship <b>SS Wayfarer</b> has one job: chart the
+      Veyra Reach and find out what is broadcasting the <b>Whisper Signal</b> from the
+      far ice world. Fuel is finite. The belt is hungry. The further you fly,
+      the richer the find — and the stranger it gets.</div>
+      <div class="title-objective">FIRST OBJECTIVE: fly to <b>Thale</b> and scan it. <span class="dim">W thrust · A/D turn · E scan</span></div>
+      <button id="btn-start" class="btn big">▶ LAUNCH EXPEDITION</button>
+      <button id="btn-continue" class="btn big hidden">↻ CONTINUE — SOL <span id="continue-sol">1</span></button>
+      <div class="title-foot">3D · keyboard + mouse · saves automatically · sound on for the full experience 🔊</div>
+    </div>
+  </div>
+
+  <div id="pause-overlay" class="screen-overlay hidden">
+    <div class="screen-card">
+      <div class="overlay-title">⏸ PAUSED</div>
+      <div class="overlay-sub">The Reach waits for no one — except now.</div>
+      <button id="btn-resume" class="btn big">▶ RESUME [Esc]</button>
+      <button id="btn-restart" class="btn">↺ RESTART EXPEDITION</button>
+      <button id="btn-help" class="btn">? HOW TO PLAY [H]</button>
+    </div>
+  </div>
+
+  <div id="help-overlay" class="screen-overlay hidden">
+    <div class="screen-card wide">
+      <div class="overlay-title">HOW TO PLAY</div>
+      <div class="help-grid">
+        <div><b>FLY</b><br>W thrust (burns fuel) · S brake · A/D turn. Coast to save fuel — drift is free.</div>
+        <div><b>SCAN</b><br>Fly close to a planet, moon, station, wreck or anomaly and hold <b>E</b>. Every scan lands in your Discovery Log and pays resources.</div>
+        <div><b>MINE</b><br>Hold <b>E</b> near a glowing asteroid to strip Titanium and Helium-3. Click to fire the laser at pirates.</div>
+        <div><b>DOCK</b><br>Press <b>E</b> at a station to refuel, repair, refine He-3 and buy upgrades.</div>
+        <div><b>SURVIVE</b><br>Asteroids hurt. Solar storms drain your hull — watch the storm warning. Pirates hunt the belt.</div>
+        <div><b>WIN</b><br>Finish all 7 missions. The last one ends at Nyx, the far ice world — and what waits there.</div>
+      </div>
+      <button id="btn-help-close" class="btn big">CLOSE [H]</button>
+    </div>
+  </div>
+
+  <div id="end-overlay" class="screen-overlay hidden">
+    <div class="screen-card">
+      <div class="overlay-title" id="end-title">EXPEDITION COMPLETE</div>
+      <div class="overlay-sub" id="end-sub"></div>
+      <div id="end-stats" class="end-stats"></div>
+      <button id="btn-again" class="btn big">↻ FLY AGAIN</button>
+    </div>
+  </div>
+
+  <button id="btn-mute" class="btn icon" title="Mute / unmute">🔊</button>
+  <div id="storm-banner" class="hidden">☀ SOLAR STORM — HULL DRAINING · DOCK OR RIDE IT OUT</div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
